@@ -43,14 +43,87 @@ inquirer.prompt = ((originalPrompt) => async (questions) => {
 })(inquirer.prompt);
 
 let projectName = "";
-async function runCLI() {
+async function runCLI(options = {}) {
+  // ── 1. Intercept command line arguments for NPX ──────────────────────────
+  const arg = process.argv[2];
+  if (arg && !options.forceScaffold) {
+    const cleanArg = arg.toLowerCase().trim();
+    if (["ai", "auth", "config", "reset", "undo"].includes(cleanArg)) {
+      switch (cleanArg) {
+        case "ai": {
+          const rest = process.argv.slice(3);
+          const aiOpts = { prompt: "", auto: false };
+          for (let i = 0; i < rest.length; i++) {
+            if ((rest[i] === "-p" || rest[i] === "--prompt") && rest[i + 1]) {
+              aiOpts.prompt = rest[++i];
+            } else if (rest[i] === "--auto") {
+              aiOpts.auto = true;
+            }
+          }
+          const { runAiCommand } = await import("./ai/commands/aiCommand.js");
+          await runAiCommand(aiOpts);
+          return;
+        }
+        case "auth": {
+          const { runAuthCommand } = await import("./ai/commands/authCommand.js");
+          await runAuthCommand();
+          return;
+        }
+        case "config": {
+          const { runConfigCommand } = await import("./ai/commands/configCommand.js");
+          await runConfigCommand();
+          return;
+        }
+        case "reset": {
+          const { runResetCommand } = await import("./ai/commands/resetCommand.js");
+          await runResetCommand();
+          return;
+        }
+        case "undo": {
+          const { runUndoCommand } = await import("./ai/commands/undoCommand.js");
+          await runUndoCommand();
+          return;
+        }
+      }
+    }
+  }
+
+  // ── 2. Interactive Start Menu ───────────────────────────────────────────
   await welcome();
+
+  if (!options.forceScaffold) {
+    const { initAction } = await inquirer.prompt([
+      {
+        type: "list",
+        name: "initAction",
+        message: "What would you like to do today?",
+        choices: [
+          { name: "📁  Scaffold a new project (Classic Flow)", value: "scaffold" },
+          { name: "🤖  Start Jaimeet AI Agentic Developer (Current Dir)", value: "ai" },
+          { name: "🔑  Configure AI Provider / Local LLM / API Keys", value: "auth" },
+        ],
+      },
+    ]);
+
+    if (initAction === "ai") {
+      const { runAiCommand } = await import("./ai/commands/aiCommand.js");
+      await runAiCommand();
+      return;
+    }
+
+    if (initAction === "auth") {
+      const { runAuthCommand } = await import("./ai/commands/authCommand.js");
+      await runAuthCommand();
+      return;
+    }
+  }
+
+  // Proceed with Classic Flow
   const recievedProjectName = await askProjectName();
   projectName = recievedProjectName.trim().toLowerCase().replace(/\s+/g, "-");
   const projectPath = await createProjectFolder(projectName);
 
   const stack = await askProjectType();
-
 
   switch (stack) {
     case "Next.js ▲":

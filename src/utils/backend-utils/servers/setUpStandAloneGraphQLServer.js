@@ -10,6 +10,8 @@ import { initGitRepo } from "../initGitRepo.js";
 import { mongoDBConnectionTemplate } from "../databases/connectMongoDB.js";
 import { sequelizeConnectionTemplate } from "../databases/connectSequelize.js";
 import { mysqlConnectionTemplate } from "../databases/connectMySQL.js";
+import { prismaConnectionTemplate, prismaSchemaTemplate } from "../databases/connectPrisma.js";
+import { applyBackendExtras } from "../applyBackendExtras.js";
 
 // GraphQL typedef template
 const typeDefTemplate = `// GraphQL Type Definitions
@@ -96,13 +98,14 @@ export const resolvers = {
  * @param {string} projectPath - Path to project (server folder)
  * @param {string} databaseType - 'mongodb' | 'sequelize' | 'mysql-native'
  */
-export async function setUpGraphQLStandaloneServer(projectName, projectPath, databaseType) {
+export async function setUpGraphQLStandaloneServer(projectName, projectPath, databaseType, extras = []) {
   const folders = [
     "config",
     "connections",
     "models",
     "graphql",
   ];
+  if (databaseType === "prisma") folders.push("prisma");
 
   // Create folders
   folders.forEach((folder) => {
@@ -127,6 +130,10 @@ export async function setUpGraphQLStandaloneServer(projectName, projectPath, dat
       break;
     case "mysql-native":
       files["connections/connectMySQL.js"] = mysqlConnectionTemplate;
+      break;
+    case "prisma":
+      files["connections/connectPrisma.js"] = prismaConnectionTemplate;
+      files["prisma/schema.prisma"] = prismaSchemaTemplate;
       break;
   }
 
@@ -157,6 +164,7 @@ export async function setUpGraphQLStandaloneServer(projectName, projectPath, dat
 
   // Install dependencies based on database type
   const deps = ["dotenv", "@apollo/server"];
+  const devDeps = ["nodemon"];
   switch (databaseType) {
     case "mongodb":
       deps.push("mongoose");
@@ -167,9 +175,14 @@ export async function setUpGraphQLStandaloneServer(projectName, projectPath, dat
     case "mysql-native":
       deps.push("mysql2");
       break;
+    case "prisma":
+      deps.push("@prisma/client");
+      devDeps.push("prisma");
+      break;
   }
 
-  await installDependencies(projectPath, deps, ["nodemon"]);
+  await installDependencies(projectPath, deps, devDeps);
+  await applyBackendExtras(projectPath, extras, { serverType: "graphql-standalone" });
 
   // Initialize git repository
   await initGitRepo(projectPath);
@@ -197,6 +210,11 @@ await connectSequelize();`;
       dbImport = `import { connectMySQL } from './connections/connectMySQL.js';`;
       dbConnect = `// Connect to database
 const dbConnection = await connectMySQL();`;
+      break;
+    case "prisma":
+      dbImport = `import { connectPrisma } from './connections/connectPrisma.js';`;
+      dbConnect = `// Connect to database
+await connectPrisma();`;
       break;
   }
 

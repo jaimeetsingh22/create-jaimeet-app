@@ -10,6 +10,7 @@ import { initGitRepo } from "../../utils/backend-utils/initGitRepo.js";
 import { mongoDBConnectionTemplate } from "../../utils/backend-utils/databases/connectMongoDB.js";
 import { sequelizeConnectionTemplate } from "../../utils/backend-utils/databases/connectSequelize.js";
 import { mysqlConnectionTemplate } from "../../utils/backend-utils/databases/connectMySQL.js";
+import { prismaConnectionTemplate, prismaSchemaTemplate } from "../../utils/backend-utils/databases/connectPrisma.js";
 
 export async function generateBackendSSR(projectPath, projectName) {
   console.log(
@@ -31,6 +32,7 @@ export async function generateBackendSSR(projectPath, projectName) {
         { name: "MongoDB (with Mongoose)", value: "mongodb" },
         { name: "PostgreSQL / MySQL (with Sequelize ORM)", value: "sequelize" },
         { name: "MySQL Native (mysql2 – raw SQL)", value: "mysql-native" },
+        { name: "Prisma ORM (PostgreSQL / MySQL / SQLite)", value: "prisma" },
       ],
       default: "mongodb",
     },
@@ -46,6 +48,7 @@ export async function generateBackendSSR(projectPath, projectName) {
     "public",
     "controllers"
   ];
+  if (databaseType === "prisma") folders.push("prisma");
 
   // Create folders
   folders.forEach((folder) => {
@@ -72,6 +75,10 @@ export async function generateBackendSSR(projectPath, projectName) {
       break;
     case "mysql-native":
       files["connections/connectMySQL.js"] = mysqlConnectionTemplate;
+      break;
+    case "prisma":
+      files["connections/connectPrisma.js"] = prismaConnectionTemplate;
+      files["prisma/schema.prisma"] = prismaSchemaTemplate;
       break;
   }
 
@@ -109,6 +116,7 @@ export async function generateBackendSSR(projectPath, projectName) {
     "cookie-parser",
   ];
   
+  const devDeps = ["nodemon"];
   switch (databaseType) {
     case "mongodb":
       deps.push("mongoose");
@@ -119,9 +127,13 @@ export async function generateBackendSSR(projectPath, projectName) {
     case "mysql-native":
       deps.push("mysql2");
       break;
+    case "prisma":
+      deps.push("@prisma/client");
+      devDeps.push("prisma");
+      break;
   }
 
-  await installDependencies(projectPath, deps, ["nodemon"]);
+  await installDependencies(projectPath, deps, devDeps);
 
   // Initialize git repository
   await initGitRepo(projectPath);
@@ -187,6 +199,11 @@ await connectSequelize();`;
       dbConnect = `// Connect to database
 const dbConnection = await connectMySQL();`;
       break;
+    case "prisma":
+      dbImport = `import { connectPrisma } from './connections/connectPrisma.js';`;
+      dbConnect = `// Connect to database
+await connectPrisma();`;
+      break;
   }
 
   return `import dotenv from 'dotenv';
@@ -236,6 +253,7 @@ function getDatabaseLabel(databaseType) {
     case "mongodb": return "MongoDB (Mongoose)";
     case "sequelize": return "PostgreSQL/MySQL (Sequelize)";
     case "mysql-native": return "MySQL Native (mysql2)";
+    case "prisma": return "Prisma ORM";
     default: return "Database";
   }
 }

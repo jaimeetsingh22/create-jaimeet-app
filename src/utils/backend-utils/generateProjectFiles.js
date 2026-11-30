@@ -51,6 +51,11 @@ DB_PASSWORD=your_password
 DB_NAME=your_database_name
 `;
       break;
+    case "prisma":
+      envContent += `# Prisma Database URL (PostgreSQL / MySQL / SQLite)
+DATABASE_URL="postgresql://postgres:password@localhost:5432/mydb?schema=public"
+`;
+      break;
     default:
       envContent += `# Database Configuration
 # Add your database credentials here
@@ -164,6 +169,7 @@ function getDatabaseLabel(databaseType) {
     case "mongodb": return "MongoDB (Mongoose)";
     case "sequelize": return "PostgreSQL/MySQL (Sequelize)";
     case "mysql-native": return "MySQL (Native)";
+    case "prisma": return "Prisma ORM";
     default: return "Database";
   }
 }
@@ -215,6 +221,8 @@ function getEnvInstructions(databaseType) {
    - \`DB_USER\`: MySQL username
    - \`DB_PASSWORD\`: MySQL password
    - \`DB_NAME\`: Database name`;
+    case "prisma":
+      return `   - \`DATABASE_URL\`: Prisma connection string (PostgreSQL / MySQL / SQLite)`;
     default:
       return "   - Configure your database credentials";
   }
@@ -274,6 +282,9 @@ function getDependenciesSection(serverType, databaseType) {
     case "mysql-native":
       deps += "\n- mysql2";
       break;
+    case "prisma":
+      deps += "\n- @prisma/client\n- prisma (dev)";
+      break;
   }
   
   return deps;
@@ -287,6 +298,8 @@ function getDatabaseDocs(databaseType) {
       return "- [Sequelize Documentation](https://sequelize.org/)";
     case "mysql-native":
       return "- [mysql2 Documentation](https://github.com/sidorares/node-mysql2)";
+    case "prisma":
+      return "- [Prisma ORM Documentation](https://www.prisma.io/docs)";
     default:
       return "";
   }

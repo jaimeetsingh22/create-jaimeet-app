@@ -4,7 +4,8 @@
   "description": "A beautiful and developer-friendly CLI to set up fullstack or backend Node.js apps with Express, React, MERN, or Next.js. Made with ❤️ by Jaimeet Singh.",
   "type": "module",
   "bin": {
-    "create-jaimeet-app": "bin/index.js"
+    "create-jaimeet-app": "bin/index.js",
+    "jaimeet": "bin/jaimeet.js"
   },
   "scripts": {
     "start": "cd test && node ../bin/index.js",
@@ -39,20 +40,26 @@
     "url": "https://github.com/jaimeetsingh22/create-jaimeet-app/issues"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=18.0.0"
   },
   "preferGlobal": true,
   "files": [
     "bin/",
     "src/",
-    "README.md"
+    "Readme.md"
   ],
   "dependencies": {
     "chalk": "^5.4.1",
     "chalk-animation": "^2.0.3",
+    "cli-table3": "^0.6.5",
+    "diff": "^5.2.2",
     "figlet": "^1.8.1",
     "gradient-string": "^3.0.0",
     "inquirer": "^12.6.3",
-    "nanospinner": "^1.2.2"
+    "nanospinner": "^1.2.2",
+    "neo-blessed": "^0.2.0",
+    "node-machine-id": "^1.1.12",
+    "string-width": "^7.2.0",
+    "strip-ansi": "^7.1.0"
   }
 }

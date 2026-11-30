@@ -10,6 +10,8 @@ import { initGitRepo } from "../initGitRepo.js";
 import { mongoDBConnectionTemplate } from "../databases/connectMongoDB.js";
 import { sequelizeConnectionTemplate } from "../databases/connectSequelize.js";
 import { mysqlConnectionTemplate } from "../databases/connectMySQL.js";
+import { prismaConnectionTemplate, prismaSchemaTemplate } from "../databases/connectPrisma.js";
+import { applyBackendExtras } from "../applyBackendExtras.js";
 
 // GraphQL typedef template
 const typeDefTemplate = `// GraphQL Type Definitions
@@ -106,7 +108,7 @@ export function Middleware(req, res, next) {
  * @param {string} projectPath - Path to project (server folder)
  * @param {string} databaseType - 'mongodb' | 'sequelize' | 'mysql-native'
  */
-export async function setUpGraphQLExpressServer(projectName, projectPath, databaseType) {
+export async function setUpGraphQLExpressServer(projectName, projectPath, databaseType, extras = []) {
   const folders = [
     "config",
     "connections",
@@ -115,6 +117,7 @@ export async function setUpGraphQLExpressServer(projectName, projectPath, databa
     "graphql",
     "controllers",
   ];
+  if (databaseType === "prisma") folders.push("prisma");
 
   // Create folders
   folders.forEach((folder) => {
@@ -141,10 +144,14 @@ export async function setUpGraphQLExpressServer(projectName, projectPath, databa
     case "mysql-native":
       files["connections/connectMySQL.js"] = mysqlConnectionTemplate;
       break;
+    case "prisma":
+      files["connections/connectPrisma.js"] = prismaConnectionTemplate;
+      files["prisma/schema.prisma"] = prismaSchemaTemplate;
+      break;
   }
 
   // Generate index.js based on database type
-  files["index.js"] = generateGraphQLExpressIndex(databaseType);
+  files["index.js"] = generateGraphQLExpressIndex(databaseType, extras);
 
   // Create files
   for (const [file, content] of Object.entries(files)) {
@@ -170,6 +177,7 @@ export async function setUpGraphQLExpressServer(projectName, projectPath, databa
 
   // Install dependencies based on database type
   const deps = ["express", "cors", "dotenv", "@apollo/server", "@as-integrations/express5"];
+  const devDeps = ["nodemon"];
   switch (databaseType) {
     case "mongodb":
       deps.push("mongoose");
@@ -180,9 +188,14 @@ export async function setUpGraphQLExpressServer(projectName, projectPath, databa
     case "mysql-native":
       deps.push("mysql2");
       break;
+    case "prisma":
+      deps.push("@prisma/client");
+      devDeps.push("prisma");
+      break;
   }
 
-  await installDependencies(projectPath, deps, ["nodemon"]);
+  await installDependencies(projectPath, deps, devDeps);
+  await applyBackendExtras(projectPath, extras, { serverType: "graphql-express" });
 
   // Initialize git repository
   await initGitRepo(projectPath);
@@ -191,8 +204,9 @@ export async function setUpGraphQLExpressServer(projectName, projectPath, databa
 /**
  * Generate Express + GraphQL index.js based on database type
  */
-function generateGraphQLExpressIndex(databaseType) {
+function generateGraphQLExpressIndex(databaseType, extras = []) {
   const serverText = "`🚀 GraphQL Server running at http://localhost:${PORT}/graphql`";
+  const hasSecurity = extras.includes("security");
   
   let dbImport = "";
   let dbConnect = "";
@@ -213,13 +227,18 @@ await connectSequelize();`;
       dbConnect = `// Connect to database
 const dbConnection = await connectMySQL();`;
       break;
+    case "prisma":
+      dbImport = `import { connectPrisma } from './connections/connectPrisma.js';`;
+      dbConnect = `// Connect to database
+await connectPrisma();`;
+      break;
   }
 
   return `import dotenv from 'dotenv';
 dotenv.config();
 import express from 'express';
 import cors from 'cors';
-import { ApolloServer } from "@apollo/server";
+${hasSecurity ? "import helmet from 'helmet';\n" : ""}import { ApolloServer } from "@apollo/server";
 import { expressMiddleware } from "@as-integrations/express5";
 import { typeDefs } from './graphql/typedef.js';
 import { resolvers } from './graphql/resolver.js';
@@ -232,7 +251,7 @@ const PORT = process.env.PORT || 3000;
 ${dbConnect}
 
 // Express middlewares
-app.use(cors());
+${hasSecurity ? "app.use(helmet({ contentSecurityPolicy: false }));\n" : ""}app.use(cors());
 app.use(express.json());
 app.use(Middleware);
 

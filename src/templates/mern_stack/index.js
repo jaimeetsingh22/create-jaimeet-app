@@ -9,6 +9,7 @@ import { runSetup } from "../../utils/runSetup.js";
 import { setUpBasicExpressServer } from "../../utils/backend-utils/servers/setUpBasicExpressServer.js";
 import { setUpGraphQLExpressServer } from "../../utils/backend-utils/servers/setUpGraphQLExpressServer.js";
 import { setUpGraphQLStandaloneServer } from "../../utils/backend-utils/servers/setUpStandAloneGraphQLServer.js";
+import { askBackendExtras } from "../../utils/backend-utils/applyBackendExtras.js";
 
 export async function generateMERN(projectPath, projectName) {
   const clientPath = path.join(projectPath, "client");
@@ -85,10 +86,13 @@ export async function generateMERN(projectPath, projectName) {
         { name: "MongoDB (with Mongoose)", value: "mongodb" },
         { name: "PostgreSQL / MySQL (with Sequelize ORM)", value: "sequelize" },
         { name: "MySQL Native (mysql2 – raw SQL)", value: "mysql-native" },
+        { name: "Prisma ORM (PostgreSQL / MySQL / SQLite)", value: "prisma" },
       ],
       default: "mongodb",
     },
   ]);
+
+  const extras = await askBackendExtras(serverType);
 
   // Setup server based on selected server type
   const serverSpinner = makeSpinner("🛠️ Setting up server...").start();
@@ -97,15 +101,15 @@ export async function generateMERN(projectPath, projectName) {
     switch (serverType) {
       case "express":
         serverSpinner.stop();
-        await setUpBasicExpressServer(projectName, serverPath, databaseType);
+        await setUpBasicExpressServer(projectName, serverPath, databaseType, extras);
         break;
       case "graphql-express":
         serverSpinner.stop();
-        await setUpGraphQLExpressServer(projectName, serverPath, databaseType);
+        await setUpGraphQLExpressServer(projectName, serverPath, databaseType, extras);
         break;
       case "graphql-standalone":
         serverSpinner.stop();
-        await setUpGraphQLStandaloneServer(projectName, serverPath, databaseType);
+        await setUpGraphQLStandaloneServer(projectName, serverPath, databaseType, extras);
         break;
     }
   } catch (err) {
@@ -160,6 +164,7 @@ function getDatabaseLabel(databaseType) {
     case "mongodb": return "MongoDB (Mongoose)";
     case "sequelize": return "PostgreSQL/MySQL (Sequelize)";
     case "mysql-native": return "MySQL Native (mysql2)";
+    case "prisma": return "Prisma ORM";
     default: return "Database";
   }
 }
